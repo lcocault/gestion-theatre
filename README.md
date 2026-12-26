@@ -235,6 +235,37 @@ Les tests unitaires ne nécessitent **pas** de base de données. Les dépendance
 
 ---
 
+## Connecteur MCP
+
+Le serveur MCP Streamable HTTP sans état est accessible à `https://votre-domaine.fr/mcp`.
+Il est désactivé tant que la variable d'environnement `MCP_PASSWORD` est absente ou vide.
+Définissez un mot de passe dédié, long et aléatoire sur le serveur, et transmettez-le
+dans l'en-tête `Authorization` de chaque requête, avec le schéma `Bearer`. Utilisez
+impérativement HTTPS, ne placez pas ce mot de passe dans une URL ou dans le dépôt,
+et limitez l'accès réseau et les tentatives de connexion au niveau du serveur web.
+Le serveur web doit transmettre l'en-tête `Authorization` à PHP. Si un client envoie
+un en-tête `Origin`, celui-ci doit correspondre à l'origine de `APP_URL`.
+
+Configurez votre client MCP avec l'URL `/mcp`, le transport HTTP et cet en-tête.
+Le connecteur prend en charge les versions du protocole `2025-03-26` et `2025-06-18`,
+les requêtes JSON-RPC `initialize`, `ping`, `tools/list` et `tools/call`.
+Les outils `lieu_*`, `troupe_*`, `piece_*`, `representation_*` et `programmation_*`
+proposent `list`, `get`, `create`, `update` et `delete` ; leurs schémas sont
+fournis par `tools/list`. Les modifications partielles conservent les champs et
+associations omis. Les tarifs et modes de paiement d'une représentation, ainsi que
+les représentations d'une programmation, sont modifiables depuis leurs outils CRUD.
+Les outils de réservation permettent la création, la consultation, la confirmation
+et l'annulation ; `representation_annuler` annule aussi les réservations et notifie
+les spectateurs. Les suppressions peuvent entraîner des suppressions en cascade.
+Ce mot de passe donne accès à toutes ces opérations et aux données personnelles :
+réservez-le à des clients de confiance et faites-le tourner en cas de compromission.
+
+Pour créer une réservation, utilisez les identifiants des tarifs retournés par
+`representation_get` dans `places` (`prix_id`, `quantite`), ou `places_libre` pour
+une représentation gratuite. Les prix sont toujours repris de la base de données.
+
+---
+
 ## Structure des emails
 
 Les emails sont envoyés avec la fonction PHP `mail()` via `Services/EmailService.php` :

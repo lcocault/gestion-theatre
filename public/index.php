@@ -26,6 +26,11 @@ spl_autoload_register(function (string $className): void {
     }
 });
 
+if (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) === '/mcp') {
+    (new \App\Mcp\Endpoint())->handle();
+    return;
+}
+
 // Démarrage de la session
 session_name(SESSION_NAME);
 session_start();
