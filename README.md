@@ -256,7 +256,8 @@ associations omis. Les tarifs et modes de paiement d'une représentation, ainsi 
 les représentations d'une programmation, sont modifiables depuis leurs outils CRUD.
 Les outils de réservation permettent la création, la consultation, la confirmation
 et l'annulation ; `representation_annuler` annule aussi les réservations et notifie
-les spectateurs. Les suppressions peuvent entraîner des suppressions en cascade.
+les spectateurs. Les outils `commentaire_*` permettent de consulter, créer, valider
+et supprimer les commentaires. Les suppressions peuvent entraîner des suppressions en cascade.
 Ce mot de passe donne accès à toutes ces opérations et aux données personnelles :
 réservez-le à des clients de confiance et faites-le tourner en cas de compromission.
 

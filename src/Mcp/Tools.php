@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Mcp;
 
-use App\Models\{Lieu, Piece, Programmation, Representation, Troupe};
-use App\Repositories\{LieuRepository, PieceRepository, ProgrammationRepository, RepresentationRepository, ReservationRepository, TroupeRepository};
+use App\Models\{Commentaire, Lieu, Piece, Programmation, Representation, Troupe};
+use App\Repositories\{CommentaireRepository, LieuRepository, PieceRepository, ProgrammationRepository, RepresentationRepository, ReservationRepository, TroupeRepository};
 use App\Services\{EmailService, ReservationService};
 
 class Tools
@@ -92,6 +92,13 @@ class Tools
             'reservation_confirmer' => [['id' => $uuid], ['id']],
             'reservation_annuler' => [['id' => $uuid], ['id']],
             'representation_annuler' => [['id' => $id, 'replacement_info' => ['type' => ['string', 'null']]], ['id']],
+            'commentaire_list' => [['representation_id' => $id], ['representation_id']],
+            'commentaire_create' => [[
+                'representation_id' => $id, 'nom' => $uuid, 'commentaire' => $uuid,
+                'note' => ['type' => ['integer', 'null'], 'minimum' => 1, 'maximum' => 5],
+            ], ['representation_id', 'nom', 'commentaire']],
+            'commentaire_valider' => [['id' => $id], ['id']],
+            'commentaire_delete' => [['id' => $id], ['id']],
         ] as $name => [$properties, $requiredFields]) {
             $tools[] = ['name' => $name, 'description' => str_replace('_', ' ', $name),
                 'inputSchema' => ['type' => 'object', 'properties' => (object) $properties,
@@ -114,7 +121,7 @@ class Tools
         }
         $arguments = $this->validate((object) $arguments, $definition['inputSchema']);
         $pdo = \getDatabaseConnection();
-        if (str_starts_with($name, 'reservation_') || $name === 'representation_annuler') {
+        if (str_starts_with($name, 'reservation_') || str_starts_with($name, 'commentaire_') || $name === 'representation_annuler') {
             return $this->action($pdo, $name, $arguments);
         }
         [$entity, $operation] = explode('_', $name, 2);
@@ -230,6 +237,8 @@ class Tools
             }
         } elseif (isset($schema['minimum']) && $value !== null && $value < $schema['minimum']) {
             throw new \InvalidArgumentException('Valeur trop petite.');
+        } elseif (isset($schema['maximum']) && $value !== null && $value > $schema['maximum']) {
+            throw new \InvalidArgumentException('Valeur trop grande.');
         }
         if (isset($schema['enum']) && !in_array($value, $schema['enum'], true)) {
             throw new \InvalidArgumentException('Valeur invalide.');
@@ -241,6 +250,27 @@ class Tools
     {
         $reservations = new ReservationRepository($pdo);
         $representations = new RepresentationRepository($pdo);
+        if (str_starts_with($name, 'commentaire_')) {
+            $comments = new CommentaireRepository($pdo);
+            if ($name === 'commentaire_list' || $name === 'commentaire_create') {
+                if ($representations->findById($args['representation_id']) === null) {
+                    throw new \InvalidArgumentException('Représentation introuvable.');
+                }
+                if ($name === 'commentaire_list') {
+                    return array_map(fn($comment) => $comment->toArray(), $comments->findByRepresentationId($args['representation_id'], false));
+                }
+                if (trim($args['nom']) === '' || trim($args['commentaire']) === '') {
+                    throw new \InvalidArgumentException('Nom et commentaire obligatoires.');
+                }
+                return $comments->save(new Commentaire(null, $args['representation_id'], $args['nom'], $args['note'] ?? null, $args['commentaire']))->toArray();
+            }
+            if ($name === 'commentaire_valider') {
+                $comments->valider($args['id']);
+                return ['valide' => true];
+            }
+            $comments->delete($args['id']);
+            return ['deleted' => true];
+        }
         if ($name === 'reservation_create') {
             if (trim($args['nom']) === '' || trim($args['prenom']) === '' || !filter_var($args['email'], FILTER_VALIDATE_EMAIL)) {
                 throw new \InvalidArgumentException('Nom, prénom et email valide obligatoires.');
@@ -267,8 +297,17 @@ class Tools
             if (!$places) {
                 throw new \InvalidArgumentException('Veuillez sélectionner au moins une place.');
             }
-            $saved = (new ReservationService($reservations, $representations, new EmailService()))
-                ->creerReservation($args['representation_id'], $args, $places);
+            $pdo->beginTransaction();
+            try {
+                $lock = $pdo->prepare('SELECT id FROM representation WHERE id = :id FOR UPDATE');
+                $lock->execute(['id' => $args['representation_id']]);
+                $saved = (new ReservationService($reservations, $representations, new EmailService()))
+                    ->creerReservation($args['representation_id'], $args, $places);
+                $pdo->commit();
+            } catch (\Throwable $e) {
+                $pdo->rollBack();
+                throw $e;
+            }
             return $saved->toArray() + ['places' => $places];
         }
         if ($name === 'reservation_list') {

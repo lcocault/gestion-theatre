@@ -31,7 +31,9 @@ class ServerTest extends TestCase
             CREATE TABLE representation_paiement (id INTEGER PRIMARY KEY, representation_id INTEGER, mode TEXT);
             CREATE TABLE programmation (id INTEGER PRIMARY KEY, nom TEXT, date_debut TEXT, date_fin TEXT, affiche_vignette TEXT, updated_at TEXT);
             CREATE TABLE programmation_representation (programmation_id INTEGER REFERENCES programmation(id),
-                representation_id INTEGER REFERENCES representation(id), PRIMARY KEY (programmation_id, representation_id));');
+                representation_id INTEGER REFERENCES representation(id), PRIMARY KEY (programmation_id, representation_id));
+            CREATE TABLE commentaire (id INTEGER PRIMARY KEY, representation_id INTEGER, nom TEXT, note INTEGER,
+                commentaire TEXT, date_creation TEXT DEFAULT CURRENT_TIMESTAMP, valide BOOLEAN DEFAULT FALSE);');
         $GLOBALS['mcp_test_pdo'] = $pdo;
         $this->server = new Server();
     }
@@ -105,5 +107,21 @@ class ServerTest extends TestCase
         ] as [$name, $args]) {
             $this->assertTrue($this->call($name, $args)['isError']);
         }
+    }
+
+    public function testComments(): void
+    {
+        $rep = json_decode($this->call('representation_create', [
+            'piece_id' => 1, 'date_debut' => '2030-01-01', 'max_spectateurs' => 100,
+        ])['content'][0]['text'], true);
+        $args = ['representation_id' => $rep['id'], 'nom' => 'Spectateur', 'commentaire' => 'Bravo', 'note' => 5];
+        $this->assertTrue($this->call('commentaire_create', array_replace($args, ['note' => 6]))['isError']);
+        $comment = json_decode($this->call('commentaire_create', $args)['content'][0]['text'], true);
+        $this->assertCount(1, json_decode($this->call('commentaire_list', ['representation_id' => $rep['id']])['content'][0]['text'], true));
+        $this->call('commentaire_valider', ['id' => $comment['id']]);
+        $comments = json_decode($this->call('commentaire_list', ['representation_id' => $rep['id']])['content'][0]['text'], true);
+        $this->assertTrue($comments[0]['valide']);
+        $this->call('commentaire_delete', ['id' => $comment['id']]);
+        $this->assertCount(0, json_decode($this->call('commentaire_list', ['representation_id' => $rep['id']])['content'][0]['text'], true));
     }
 }
