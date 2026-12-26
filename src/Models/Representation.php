@@ -26,8 +26,8 @@ class Representation
             dateDebut: $data['date_debut'],
             maxSpectateurs: (int) ($data['max_spectateurs'] ?? 100),
             dateLimiteReservation: $data['date_limite_reservation'] ?? null,
-            gratuit: (bool) ($data['gratuit'] ?? false),
-            annulee: (bool) ($data['annulee'] ?? false),
+            gratuit: in_array($data['gratuit'] ?? false, [true, 1, '1', 't', 'true'], true),
+            annulee: in_array($data['annulee'] ?? false, [true, 1, '1', 't', 'true'], true),
         );
     }
 

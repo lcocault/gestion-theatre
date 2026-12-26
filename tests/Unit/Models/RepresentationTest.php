@@ -49,6 +49,20 @@ class RepresentationTest extends TestCase
         $this->assertFalse($rep->annulee);
     }
 
+    public function testPostgresBooleanStrings(): void
+    {
+        foreach (['f', 'false', '0', false] as $value) {
+            $rep = Representation::fromArray(['piece_id' => 1, 'date_debut' => '2030-01-01', 'gratuit' => $value, 'annulee' => $value]);
+            $this->assertFalse($rep->gratuit);
+            $this->assertFalse($rep->annulee);
+        }
+        foreach (['t', 'true', '1', true] as $value) {
+            $rep = Representation::fromArray(['piece_id' => 1, 'date_debut' => '2030-01-01', 'gratuit' => $value, 'annulee' => $value]);
+            $this->assertTrue($rep->gratuit);
+            $this->assertTrue($rep->annulee);
+        }
+    }
+
     public function testToArrayReturnsCorrectStructure(): void
     {
         $rep = new Representation(1, 2, 3, '2025-07-01 20:00:00', 150, null, true, false);
